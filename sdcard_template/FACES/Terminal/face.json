@@ -1,0 +1,12 @@
+{
+  "name": "Terminal",
+  "bg": "#000000",
+  "elements": [
+    { "type": "label",     "text": "> now",  "x": 28,  "y": 110, "size": 1, "align": "left", "color": "#33FF66" },
+    { "type": "time",      "x": 28,  "y": 190, "size": 5, "align": "left", "color": "#33FF66" },
+    { "type": "date",      "x": 28,  "y": 270, "size": 1, "align": "left", "color": "#33FF66" },
+    { "type": "label",     "text": "> next", "x": 28,  "y": 340, "size": 1, "align": "left", "color": "#33FF66" },
+    { "type": "next_task", "x": 28,  "y": 382, "size": 1, "align": "left", "color": "#B6FFC9" },
+    { "type": "battery",   "x": 270, "y": 20, "icon": "battery", "isz": 32, "size": 1, "color": "#33FF66" }
+  ]
+}

@@ -1,0 +1,11 @@
+# Agent 9 checks (2048, clock/timer, settings, recents, PIN record). Reuses Makefile.os's objects.
+#   make -f Makefile.agent9 LVGL_DIR=/path/to/lvgl-9.2.2 -j4 test
+include Makefile.os
+obj/test_agent9.o: test_agent9.cpp harness_core.inc mock_backend.inc board_sim.h $(wildcard $(FW)/include/os/*.h)
+	@mkdir -p obj
+	@g++ -std=gnu++17 $(CFLAGS) -c $< -o $@
+agent9_harness: $(LVOBJ) $(UXCOBJ) $(UXOBJ) $(OSOBJ) obj/qr.o obj/host_shim.o obj/os_port_host.o obj/test_agent9.o
+	@g++ $^ -o $@ -lm -pthread
+.PHONY: test
+test: agent9_harness
+	@mkdir -p shots && ./agent9_harness | grep -v '^\[haptic\]'

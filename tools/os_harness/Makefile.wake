@@ -1,0 +1,8 @@
+# Wake-word engine state tests:  make -f Makefile.wake run
+FW := $(abspath ../..)
+SRC := $(FW)/src/services/voice_engine_sr.cpp $(FW)/src/os/os_util.cpp os_port_host.cpp test_wake.cpp
+CXXFLAGS := -std=gnu++17 -O1 -g -Wall -fsanitize=address,undefined -pthread -I$(FW)/include -Ithird_party
+
+run: $(SRC) $(wildcard $(FW)/include/os/*.h)
+	g++ $(CXXFLAGS) $(SRC) -o test_wake && ASAN_OPTIONS=detect_leaks=0 ./test_wake; s=$$?; rm -f test_wake; [ $$s = 0 ] || exit $$s
+	g++ $(CXXFLAGS) -DOS_CFG_VOICE_DIAG=1 $(SRC) -o test_wake && ASAN_OPTIONS=detect_leaks=0 ./test_wake; s=$$?; rm -f test_wake; exit $$s

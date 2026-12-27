@@ -1,0 +1,56 @@
+# VentunoQ link tests.
+#   make -f Makefile.ventuno logic                         protocol, mirror, ops, alarms, widgets (no LVGL)
+#   make -f Makefile.ventuno ui LVGL_DIR=/path/to/lvgl     Tasks app on the real shell
+# Add ARCH=-m32 to build as 32-bit like the watch (needs g++-multilib).
+FW    := $(abspath ../..)
+UXH   := $(FW)/tools/ux_harness
+STUBS := $(UXH)/stubs
+ARCH  ?=
+O     := obj/ventuno$(ARCH)
+LOGIC := $(FW)/src/os/os_util.cpp $(FW)/src/os/os_events.cpp $(FW)/src/os/os_storage.cpp $(FW)/src/os/os_media.cpp $(FW)/src/os/os_time.cpp \
+         $(FW)/src/os/alarm_engine.cpp $(wildcard $(FW)/src/services/*.cpp) os_port_host.cpp test_ventuno.cpp
+CFLAGS = $(ARCH) -O1 -w -DLV_CONF_INCLUDE_SIMPLE -DOS_ENABLED=1 $(EXTRA) -I$(STUBS)/modeinfo_deps -I$(STUBS)/ricmoo_qrcode -I$(FW)/include -I$(LVGL_DIR) -I$(LVGL_DIR)/src -Ithird_party
+LVSRC  = $(if $(LVGL_DIR),$(shell find $(LVGL_DIR)/src -name '*.c' -not -path '*/drivers/*' -not -path '*/others/*' -not -path '*/demos/*'))
+CSRC   = $(wildcard $(FW)/src/ux_font_*.c)
+CPPSRC = $(filter-out $(FW)/src/ux_port.cpp $(FW)/src/ux_runtime.cpp, $(wildcard $(FW)/src/ux_*.cpp)) \
+         $(wildcard $(FW)/src/os/*.cpp) $(wildcard $(FW)/src/services/*.cpp) $(wildcard $(FW)/src/apps/*.cpp)
+UIOBJ  = $(patsubst $(LVGL_DIR)/%.c,$(O)/lv/%.o,$(LVSRC)) $(patsubst $(FW)/src/%.c,$(O)/fw/%.o,$(CSRC)) \
+         $(patsubst $(FW)/src/%.cpp,$(O)/fw/%.o,$(CPPSRC)) $(O)/qr.o $(O)/host_shim.o $(O)/os_port_host.o $(O)/test_tasks_ui.o
+
+logic: $(O)/test_ventuno
+	./$(O)/test_ventuno
+$(O)/test_ventuno: $(LOGIC) $(wildcard $(FW)/include/os/*.h)
+	@mkdir -p $(O)
+	g++ -std=gnu++17 $(ARCH) -O1 -Wall -Wno-unused-variable -I$(FW)/include -Ithird_party $(LOGIC) -o $@
+
+ui: $(O)/test_tasks_ui
+	@mkdir -p shots
+	./$(O)/test_tasks_ui | grep -v '^\[haptic\]'
+$(O)/test_tasks_ui: $(UIOBJ)
+	@g++ $(ARCH) $^ -o $@ -lm
+$(O)/lv/%.o: $(LVGL_DIR)/%.c
+	@mkdir -p $(dir $@)
+	@gcc $(CFLAGS) -c $< -o $@
+$(O)/fw/%.o: $(FW)/src/%.c
+	@mkdir -p $(dir $@)
+	@gcc $(CFLAGS) -c $< -o $@
+$(O)/fw/%.o: $(FW)/src/%.cpp $(wildcard $(FW)/include/os/*.h) $(wildcard $(FW)/include/ux_*.h)
+	@mkdir -p $(dir $@)
+	@g++ -std=gnu++17 $(CFLAGS) -c $< -o $@
+$(O)/qr.o: $(STUBS)/ricmoo_qrcode/qrcode.c
+	@mkdir -p $(O)
+	@gcc $(ARCH) -O2 -w -I$(STUBS)/ricmoo_qrcode -c $< -o $@
+$(O)/host_shim.o: $(UXH)/host_shim.cpp
+	@mkdir -p $(O)
+	@g++ -std=gnu++17 $(CFLAGS) -c $< -o $@
+$(O)/os_port_host.o: os_port_host.cpp
+	@mkdir -p $(O)
+	@g++ -std=gnu++17 $(CFLAGS) -c $< -o $@
+$(O)/test_tasks_ui.o: test_tasks_ui.cpp harness_core.inc mock_backend.inc board_sim.h
+	@mkdir -p $(O)
+	@g++ -std=gnu++17 $(CFLAGS) -c $< -o $@
+
+sim: $(O)/ventuno_watch_sim
+$(O)/ventuno_watch_sim: $(filter-out test_ventuno.cpp,$(LOGIC)) ventuno_watch_sim.cpp $(wildcard $(FW)/include/os/*.h)
+	@mkdir -p $(O)
+	g++ -std=gnu++17 $(ARCH) -O1 -w -I$(FW)/include -Ithird_party $(filter-out test_ventuno.cpp,$(LOGIC)) ventuno_watch_sim.cpp -o $@

@@ -1,0 +1,65 @@
+diff --git a/target/xtensa/fpu_helper.c b/target/xtensa/fpu_helper.c
+index f2d212d..f0b7f60 100644
+--- a/target/xtensa/fpu_helper.c
++++ b/target/xtensa/fpu_helper.c
+@@ -453,3 +453,12 @@ uint32_t HELPER(ule_s)(CPUXtensaState *env, float32 a, float32 b)
+ 
+     return v != float_relation_greater;
+ }
++
++float32 HELPER(recip0_s)(CPUXtensaState *env, float32 a)
++{
++    return float32_div(float32_one, a, &env->fp_status);
++}
++float32 HELPER(rsqrt0_s)(CPUXtensaState *env, float32 a)
++{
++    return float32_div(float32_one, float32_sqrt(a, &env->fp_status), &env->fp_status);
++}
+diff --git a/target/xtensa/helper.h b/target/xtensa/helper.h
+index ad291c8..a9b7291 100644
+--- a/target/xtensa/helper.h
++++ b/target/xtensa/helper.h
+@@ -194,3 +194,5 @@ DEF_HELPER_2(st_qacc_x_h_32_ip_s3, i32, env, i32)
+ 
+ DEF_HELPER_4(ld_qacc_x_l_128_ip_s3, void, env, i32, i32, i64)
+ DEF_HELPER_3(st_qacc_x_l_128_ip_s3, i64, env, i32, i32)
++DEF_HELPER_2(recip0_s, f32, env, f32)
++DEF_HELPER_2(rsqrt0_s, f32, env, f32)
+diff --git a/target/xtensa/translate.c b/target/xtensa/translate.c
+index b511e86..26870bc 100644
+--- a/target/xtensa/translate.c
++++ b/target/xtensa/translate.c
+@@ -6342,6 +6342,18 @@ static void translate_const_d(DisasContext *dc, const OpcodeArg arg[],
+     }
+ }
+ 
++static void translate_recip0_s(DisasContext *dc, const OpcodeArg arg[],
++                               const uint32_t par[])
++{
++    gen_helper_recip0_s(arg[0].out, tcg_env, arg[1].in);
++}
++
++static void translate_rsqrt0_s(DisasContext *dc, const OpcodeArg arg[],
++                               const uint32_t par[])
++{
++    gen_helper_rsqrt0_s(arg[0].out, tcg_env, arg[1].in);
++}
++
+ static void translate_const_s(DisasContext *dc, const OpcodeArg arg[],
+                               const uint32_t par[])
+ {
+@@ -7134,6 +7146,14 @@ static void translate_wur_fpu_fsr(DisasContext *dc, const OpcodeArg arg[],
+ 
+ static const XtensaOpcodeOps fpu_ops[] = {
+     {
++        .name = "recip0.s",
++        .translate = translate_recip0_s,
++        .coprocessor = 0x1,
++    }, {
++        .name = "rsqrt0.s",
++        .translate = translate_rsqrt0_s,
++        .coprocessor = 0x1,
++    }, {
+         .name = "abs.d",
+         .translate = translate_abs_d,
+         .coprocessor = 0x1,

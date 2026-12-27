@@ -1,0 +1,16 @@
+# Music player tests: real Helix decoder, fake speaker, real shell + app.  make -f Makefile.music LVGL_DIR=/path/to/lvgl-9.2.2 -j4 && ./test_music
+.DEFAULT_GOAL := test_music
+include Makefile.os
+HELIX  := $(FW)/components/helix_mp3
+HXOBJ  := $(patsubst $(HELIX)/%.c,obj/helix/%.o,$(wildcard $(HELIX)/*.c))
+obj/helix/%.o: $(HELIX)/%.c
+	@mkdir -p obj/helix
+	@gcc -O2 -w -I$(HELIX) -c $< -o $@
+obj/helix_dec.o: $(FW)/src/services/music_decoder_helix.cpp $(FW)/include/os/music_player.h
+	@mkdir -p obj
+	@g++ -std=gnu++17 $(CFLAGS) -DMUSIC_HOST_HELIX -I$(HELIX) -c $< -o $@
+obj/test_music.o: test_music.cpp harness_core.inc mock_backend.inc board_sim.h $(FW)/include/os/music_player.h
+	@mkdir -p obj
+	@g++ -std=gnu++17 $(CFLAGS) -c $< -o $@
+test_music: $(LVOBJ) $(UXCOBJ) $(UXOBJ) $(OSOBJ) $(HXOBJ) obj/helix_dec.o obj/qr.o obj/host_shim.o obj/os_port_host.o obj/test_music.o
+	@g++ $^ -o $@ -lm

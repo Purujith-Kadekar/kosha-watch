@@ -1,0 +1,39 @@
+# Voice unlock UI tests (OS_CFG_UNLOCK_VOICE=1).   make -f Makefile.unlock LVGL_DIR=/path/to/lvgl-9.2.2 -j4
+# LVGL and font objects are shared with Makefile.os; everything that sees the flag is built into obj/vu.
+.DEFAULT_GOAL := run
+include Makefile.os
+VUFLAGS := $(CFLAGS) -DOS_CFG_UNLOCK_VOICE=1
+VUOBJ := $(patsubst $(FW)/src/%.cpp,obj/vu/%.o,$(UXCPP) $(OSCPP)) obj/vu/host_shim.o obj/vu/os_port_host.o obj/vu/test_unlock_ui.o
+VUHDR := $(wildcard $(FW)/include/os/*.h) $(wildcard $(FW)/include/ux_*.h)
+obj/vu/%.o: $(FW)/src/%.cpp $(VUHDR)
+	@mkdir -p $(dir $@)
+	@g++ -std=gnu++17 $(VUFLAGS) -Wall -Wno-unused -Wno-sign-compare -c $< -o $@
+obj/vu/host_shim.o: $(UXH)/host_shim.cpp
+	@mkdir -p $(dir $@)
+	@g++ -std=gnu++17 $(VUFLAGS) -c $< -o $@
+obj/vu/os_port_host.o: os_port_host.cpp
+	@mkdir -p $(dir $@)
+	@g++ -std=gnu++17 $(VUFLAGS) -c $< -o $@
+obj/vu/test_unlock_ui.o: test_unlock_ui.cpp harness_core.inc mock_backend.inc board_sim.h $(VUHDR)
+	@mkdir -p $(dir $@)
+	@g++ -std=gnu++17 $(VUFLAGS) -c $< -o $@
+test_unlock_ui: $(LVOBJ) $(UXCOBJ) obj/qr.o $(VUOBJ)
+	@g++ $^ -o $@ -lm
+run: test_unlock_ui
+	./test_unlock_ui
+
+# Same file built the way the watch ships today: wake word only, no voiceprint check.
+VU0OBJ := $(patsubst obj/vu/%,obj/vu0/%,$(VUOBJ))
+obj/vu0/%.o: $(FW)/src/%.cpp $(VUHDR)
+	@mkdir -p $(dir $@)
+	@g++ -std=gnu++17 $(VUFLAGS) -DOS_CFG_VOICE_SPEAKER=0 -Wall -Wno-unused -Wno-sign-compare -c $< -o $@
+obj/vu0/host_shim.o: $(UXH)/host_shim.cpp
+	@mkdir -p $(dir $@)
+	@g++ -std=gnu++17 $(VUFLAGS) -DOS_CFG_VOICE_SPEAKER=0 -c $< -o $@
+obj/vu0/%.o: %.cpp harness_core.inc mock_backend.inc board_sim.h $(VUHDR)
+	@mkdir -p $(dir $@)
+	@g++ -std=gnu++17 $(VUFLAGS) -DOS_CFG_VOICE_SPEAKER=0 -c $< -o $@
+test_unlock_wakeonly: $(LVOBJ) $(UXCOBJ) obj/qr.o $(VU0OBJ)
+	@g++ $^ -o $@ -lm
+wakeonly: test_unlock_wakeonly
+	./test_unlock_wakeonly

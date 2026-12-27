@@ -1,0 +1,10 @@
+# Voice recorder failure-path tests:  make -f Makefile.voice run
+FW := $(abspath ../..)
+SRC := $(FW)/src/os/os_util.cpp $(FW)/src/os/os_events.cpp $(FW)/src/os/os_storage.cpp $(FW)/src/os/os_media.cpp $(FW)/src/os/os_time.cpp \
+       $(FW)/src/os/alarm_engine.cpp $(FW)/src/os/os_security.cpp $(FW)/src/os/os_unlock.cpp \
+       $(wildcard $(FW)/src/services/*.cpp) os_port_host.cpp test_voice.cpp
+CXXFLAGS := -std=gnu++17 -O1 -g -Wall -Wno-unused-variable -fsanitize=address,undefined -I$(FW)/include -Ithird_party
+
+run: $(SRC) $(wildcard $(FW)/include/os/*.h)
+	g++ $(CXXFLAGS) $(SRC) -o test_voice && ./test_voice > test_voice.log; s=$$?; grep -E 'FAIL|passed' test_voice.log; rm -f test_voice test_voice.log; exit $$s
+	g++ $(CXXFLAGS) -DOS_CFG_VOICE_RETRY_SAME_ID=0 -DOS_CFG_UNLOCK_VOICE=1 $(SRC) -o test_voice && ./test_voice > test_voice.log; s=$$?; grep -E 'FAIL|passed' test_voice.log; rm -f test_voice test_voice.log; exit $$s

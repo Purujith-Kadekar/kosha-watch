@@ -1,0 +1,13 @@
+{
+  "name": "Classic Analog",
+  "bg": "#000000",
+  "elements": [
+    { "type": "ticks",       "x": 205, "y": 251, "radius": 201, "color": "#FFFFFF", "color2": "#6C6C70" },
+    { "type": "numerals",    "x": 205, "y": 251, "radius": 146, "size": 4, "color": "#FFFFFF" },
+    { "type": "date_window", "x": 240, "y": 229, "color": "#FF453A", "color2": "#8E8E93" },
+    { "type": "circle", "x": 16,  "y": 16, "w": 80, "color": "#34C759", "icon": "tasks", "isz": 42, "badge": "tasks_todo", "tap": "tasks" },
+    { "type": "circle", "x": 314, "y": 16, "w": 80, "color": "#636366", "icon": "gear",  "isz": 42, "tap": "settings" },
+    { "type": "chip",   "x": 40, "y": 452, "w": 330, "h": 46, "color": "#FF9F0A", "color2": "#2A1B00", "icon": "timer", "isz": 30, "value": "timer", "tap": "clock" },
+    { "type": "hands",  "x": 205, "y": 251, "radius": 201, "color": "#FFFFFF", "color2": "#FF9F0A" }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "Modular",
+  "bg": "#000000",
+  "elements": [
+    { "type": "date",    "x": 22,  "y": 30, "size": 1, "align": "left", "color": "#FF453A" },
+    { "type": "link",    "x": 238, "y": 16, "icon": "bt", "isz": 28 },
+    { "type": "battery", "x": 280, "y": 14, "icon": "battery", "isz": 32, "size": 1, "color": "#FFFFFF" },
+    { "type": "time",    "x": 205, "y": 94, "size": 5, "color": "#FFFFFF" },
+    { "type": "card", "x": 18,  "y": 168, "w": 118, "h": 128, "color": "#34C759", "icon": "tasks", "isz": 26, "value": "tasks_todo", "label": "TO DO", "badge": "tasks_todo", "tap": "tasks" },
+    { "type": "card", "x": 146, "y": 168, "w": 118, "h": 128, "color": "#FF9F0A", "icon": "alarm", "isz": 26, "value": "alarm_next", "label": "ALARM", "tap": "tasks" },
+    { "type": "card", "x": 274, "y": 168, "w": 118, "h": 128, "color": "#64D2FF", "icon": "cloud", "isz": 26, "value": "weather", "labelsrc": "weather_cond", "tap": "settings" },
+    { "type": "row_next", "x": 18, "y": 312, "w": 374, "h": 96, "color": "#0A84FF", "tap": "tasks" },
+    { "type": "row_note", "x": 18, "y": 424, "w": 374, "h": 64, "color": "#0A84FF", "color2": "#0A2A4A", "icon": "mic", "isz": 30, "tap": "notes" }
+  ]
+}

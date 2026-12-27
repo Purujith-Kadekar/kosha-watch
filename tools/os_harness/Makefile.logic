@@ -1,0 +1,10 @@
+# Host logic tests (no LVGL):  make -f Makefile.logic && ./test_logic
+FW := $(abspath ../..)
+SRC := $(FW)/src/os/os_util.cpp $(FW)/src/os/os_events.cpp $(FW)/src/os/os_storage.cpp $(FW)/src/os/os_media.cpp $(FW)/src/os/os_time.cpp \
+       $(FW)/src/os/alarm_engine.cpp $(FW)/src/os/os_security.cpp $(FW)/src/os/os_unlock.cpp \
+       $(wildcard $(FW)/src/services/*.cpp) os_port_host.cpp test_logic.cpp
+test_logic: $(SRC) $(wildcard $(FW)/include/os/*.h)
+	g++ -std=gnu++17 -O1 -Wall -Wno-unused-variable -I$(FW)/include -Ithird_party $(SRC) -o $@
+
+test_apps: test_apps.cpp $(FW)/src/apps/game2048.cpp $(FW)/src/apps/stopwatch.cpp $(FW)/src/os/face_pack.cpp $(FW)/src/os/face_data.cpp $(FW)/src/os/face_builtin_gen.cpp $(FW)/src/os/os_util.cpp
+	g++ -std=gnu++17 -O1 -Wall -Wno-unused-variable -I$(FW)/include -Ithird_party $^ -o $@

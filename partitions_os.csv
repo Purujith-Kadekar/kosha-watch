@@ -1,0 +1,19 @@
+# WatchOS partition table -- Waveshare ESP32-S3-Touch-AMOLED-2.06, 32 MB flash (CONFIG_ESPTOOLPY_FLASHSIZE_32MB).
+# The partition table itself can NOT be changed by an OTA update, so everything the OS will ever need is reserved here:
+#   ota_0/ota_1  two 5 MB app slots (A/B). No OTA transport ships in this drop -- flash over USB; the slots are ready for a
+#                SIGNED-image updater (never an unauthenticated BLE one, see docs/SECURITY.md).
+#   model        2 MB for the ESP-SR WakeNet/MultiNet model blob (voice unlock). Empty until the ESP-SR port is added.
+#   littlefs     8 MB: settings, task mirror, widgets, ops queue, device-PIN record, alarm state (SD holds notes + vault).
+#   media        ~11.8 MB raw reserve (music / sound cache / future assets) -- not mounted by this firmware yet.
+# Subtype 0x83 for littlefs: see the long note in partitions.csv (gen_esp32part.py has no "littlefs" keyword).
+#
+# Name,      Type, SubType,   Offset,     Size,      Flags
+nvs,         data, nvs,       0x9000,     0x6000,
+otadata,     data, ota,       0xF000,     0x2000,
+phy_init,    data, phy,       0x11000,    0x1000,
+ota_0,       app,  ota_0,     0x20000,    0x500000,
+ota_1,       app,  ota_1,     0x520000,   0x500000,
+model,       data, spiffs,    0xA20000,   0x200000,
+littlefs,    data, 0x83,      0xC20000,   0x800000,
+media,       data, 0x40,      0x1420000,  0xBD0000,
+coredump,    data, coredump,  0x1FF0000,  0x10000,

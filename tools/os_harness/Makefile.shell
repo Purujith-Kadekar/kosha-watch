@@ -1,0 +1,8 @@
+# Shell tests; reuses the objects of Makefile.os.   make -f Makefile.shell LVGL_DIR=/path/to/lvgl-9.2.2 -j4 && ./test_shell
+.DEFAULT_GOAL := test_shell
+include Makefile.os
+obj/test_shell.o: test_shell.cpp harness_core.inc mock_backend.inc board_sim.h
+	@mkdir -p obj
+	@g++ -std=gnu++17 $(CFLAGS) -c $< -o $@
+test_shell: $(LVOBJ) $(UXCOBJ) $(UXOBJ) $(OSOBJ) obj/qr.o obj/host_shim.o obj/os_port_host.o obj/test_shell.o
+	@g++ $^ -o $@ -lm

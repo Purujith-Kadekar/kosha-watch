@@ -1,0 +1,7 @@
+# Extra tests for the kernel / app host.   make -f Makefile.agent1 LVGL_DIR=... -j4 agent1_harness && ./agent1_harness
+include Makefile.os
+obj/test_agent1.o: test_agent1.cpp harness_core.inc mock_backend.inc board_sim.h $(wildcard $(FW)/include/os/*.h) $(wildcard $(FW)/include/ux_*.h)
+	@mkdir -p obj
+	@g++ -std=gnu++17 $(CFLAGS) -c $< -o $@
+agent1_harness: $(LVOBJ) $(UXCOBJ) $(UXOBJ) $(OSOBJ) obj/qr.o obj/host_shim.o obj/os_port_host.o obj/test_agent1.o
+	@g++ $^ -o $@ -lm

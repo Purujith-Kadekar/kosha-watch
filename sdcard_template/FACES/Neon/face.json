@@ -1,0 +1,12 @@
+{
+  "name": "Neon",
+  "bg": "#02030F",
+  "elements": [
+    { "type": "rings",   "x": 205, "y": 251, "radius": 192, "w": 14, "rings": [ { "src": "seconds", "color": "#00E5C3" } ] },
+    { "type": "time",    "x": 205, "y": 205, "size": 5, "color": "#FFFFFF" },
+    { "type": "date",    "x": 205, "y": 290, "size": 1, "color": "#00E5C3" },
+    { "type": "weather", "x": 205, "y": 340, "size": 1, "color": "#9AA7FF" },
+    { "type": "battery", "x": 150, "y": 70, "icon": "battery", "isz": 32, "size": 1, "color": "#7B8794" },
+    { "type": "pill",    "x": 146, "y": 398, "w": 118, "h": 64, "color": "#34C759", "icon": "tasks", "isz": 32, "value": "tasks_todo", "badge": "tasks_todo", "tap": "tasks" }
+  ]
+}

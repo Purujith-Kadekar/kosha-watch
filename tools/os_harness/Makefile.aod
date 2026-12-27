@@ -1,0 +1,8 @@
+# AOD / raise-detection tests.   make -f Makefile.aod LVGL_DIR=/path/to/lvgl-9.2.2 -j4 test_aod && mkdir -p shots && ./test_aod
+include Makefile.os
+.DEFAULT_GOAL := test_aod
+obj/test_aod.o: test_aod.cpp harness_core.inc mock_backend.inc board_sim.h $(wildcard $(FW)/include/os/*.h)
+	@mkdir -p obj
+	@g++ -std=gnu++17 $(CFLAGS) -c $< -o $@
+test_aod: $(LVOBJ) $(UXCOBJ) $(UXOBJ) $(OSOBJ) obj/qr.o obj/host_shim.o obj/os_port_host.o obj/test_aod.o
+	@g++ $^ -o $@ -lm

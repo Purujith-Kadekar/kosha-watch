@@ -1,0 +1,11 @@
+tools/os_harness/obj/
+tools/os_harness/shots/
+tools/os_harness/os_harness
+tools/os_harness/test_*
+!tools/os_harness/test_*.cpp
+!tools/os_harness/test_power.sh
+tools/os_harness/agent*_harness
+tools/facepack/facepack
+.pio/
+__pycache__/
+*.pyc
