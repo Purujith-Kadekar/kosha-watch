@@ -183,6 +183,9 @@ uint32_t TaskMirror::rev() const { Impl* m = d(); OsLock l(m->mx); return m->s.r
 bool TaskMirror::everSynced() const { Impl* m = d(); OsLock l(m->mx); return m->synced; }
 bool TaskMirror::hasData() const { Impl* m = d(); OsLock l(m->mx); return m->synced || m->loc.nt || m->loc.na; }
 uint32_t TaskMirror::snapshotBytes() const { Impl* m = d(); OsLock l(m->mx); return m->bytes; }
+uint32_t TaskMirror::snapshotCrc() const { Impl* m = d(); OsLock l(m->mx); return m->crc; }
+int TaskMirror::localTaskCount() const { Impl* m = d(); OsLock l(m->mx); return m->loc.nt; }
+int TaskMirror::localAlarmCount() const { Impl* m = d(); OsLock l(m->mx); return m->loc.na; }
 int TaskMirror::pendingTasks() const {
   Impl* m = d(); OsLock l(m->mx); int n = 0;
   for (int i = 0; i < m->loc.nt; i++) if (!m->loc.tasks[i].done) n++;
@@ -251,7 +254,40 @@ static void new_id(char* out, size_t cap) {
   static uint32_t n = 0;
   snprintf(out, cap, "w~%lx-%lx-%x", (unsigned long)os_time_local_seconds(), (unsigned long)os_millis(), (unsigned)(++n & 0xFFF));
 }
-bool TaskMirror::addTask(const char* title) {
+void TaskMirror::markSent(const char* id) {
+  Impl* m = d(); OsLock l(m->mx); Data& s = m->loc;
+  int i = index_of(s.tasks, s.nt, id); if (i >= 0) { s.tasks[i].sent = true; return; }
+  i = index_of(s.alarms, s.na, id); if (i >= 0) s.alarms[i].sent = true;
+}
+// Same item: title + date + time (tasks); label + time + kind, and the same day for a one-off (reminders).
+void TaskMirror::reconcileLocal(FollowFn follow, void* ctx) {
+  Impl* m = d(); OsLock l(m->mx); Data& s = m->loc;
+  bool changed = false;
+  for (int i = 0; i < s.nt; ) {
+    const OsTask& a = s.tasks[i]; int j = 0;
+    for (; j < m->s.nt; j++) {
+      const OsTask& b = m->s.tasks[j];
+      if (!strcmp(a.title, b.title) && !strcmp(a.date, b.date) && !strcmp(a.time, b.time)) break;
+    }
+    if (!a.sent || j == m->s.nt) { i++; continue; }
+    if (a.done && !m->s.tasks[j].done && follow) follow("task.done", m->s.tasks[j].id, ctx);
+    remove_at(s.tasks, s.nt, i); changed = true;
+  }
+  for (int i = 0; i < s.na; ) {
+    const OsAlarmRec& a = s.alarms[i]; int j = 0;
+    for (; j < m->s.na; j++) {
+      const OsAlarmRec& b = m->s.alarms[j];
+      if (strcmp(a.label, b.label) || strcmp(a.time, b.time) || a.repeat != b.repeat) continue;
+      if (a.repeat == OsRepeat::Once && b.nextLocal && a.nextLocal / 86400 != b.nextLocal / 86400) continue;
+      break;
+    }
+    if (!a.sent || j == m->s.na) { i++; continue; }
+    if (!a.enabled && m->s.alarms[j].enabled && follow) follow("alarm.off", m->s.alarms[j].id, ctx);
+    remove_at(s.alarms, s.na, i); changed = true;
+  }
+  if (changed) saveLocal();
+}
+bool TaskMirror::addTask(const char* title, char* idOut) {
   if (!title || !title[0]) return false;
   Impl* m = d();
   {
@@ -262,11 +298,12 @@ bool TaskMirror::addTask(const char* title) {
     new_id(t.id, sizeof t.id); copy_text(t.title, sizeof t.title, title);
     s.nt++;
     if (!saveLocal()) { s.nt--; return false; }
+    if (idOut) os_strlcpy(idOut, VL_ID_MAX, t.id);
   }
   os_events_post(OS_EV_SNAPSHOT_COMMIT, taskCount(), alarmCount());
   return true;
 }
-bool TaskMirror::addReminder(const char* label, int minuteOfDay, bool daily) {
+bool TaskMirror::addReminder(const char* label, int minuteOfDay, bool daily, char* idOut) {
   const int64_t now = os_time_local_seconds();
   if (!label || !label[0] || !now || minuteOfDay < 0 || minuteOfDay >= 24 * 60) return false;
   Impl* m = d();
@@ -281,6 +318,7 @@ bool TaskMirror::addReminder(const char* label, int minuteOfDay, bool daily) {
     a.nextLocal = next_at(now, minuteOfDay);
     s.na++;
     if (!saveLocal()) { s.na--; return false; }
+    if (idOut) os_strlcpy(idOut, VL_ID_MAX, a.id);
   }
   os_events_post(OS_EV_SNAPSHOT_COMMIT, taskCount(), alarmCount());
   return true;

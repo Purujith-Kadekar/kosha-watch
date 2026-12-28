@@ -74,9 +74,9 @@ size_t vl_build_ack(uint8_t* o, size_t cap, bool ok, uint32_t rev, uint16_t t, u
   if (cap < VL_ACK_LEN) return 0;
   o[0] = VL_OP_ACK; o[1] = ok ? 1 : 0; wr32(o + 2, rev); wr16(o + 6, t); wr16(o + 8, a); return VL_ACK_LEN;
 }
-size_t vl_build_voice_start(uint8_t* o, size_t cap, uint32_t id, uint32_t rate, uint16_t chunks, uint32_t crc) {
+size_t vl_build_voice_start(uint8_t* o, size_t cap, uint32_t id, uint32_t rate, uint16_t chunks, uint32_t crc, uint8_t enc) {
   if (cap < 16) return 0;
-  o[0] = VL_OP_VSTART; wr32(o + 1, id); wr32(o + 5, rate); o[9] = VL_VOICE_ENC_PCM16; wr16(o + 10, chunks); wr32(o + 12, crc); return 16;
+  o[0] = VL_OP_VSTART; wr32(o + 1, id); wr32(o + 5, rate); o[9] = enc; wr16(o + 10, chunks); wr32(o + 12, crc); return 16;
 }
 size_t vl_build_voice_chunk(uint8_t* o, size_t cap, uint32_t id, uint16_t seq, const uint8_t* pcm, size_t n) {
   if (cap < 7 + n) return 0;

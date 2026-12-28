@@ -4,6 +4,8 @@
 #include "os/os_events.h"
 #include "os/os_port.h"
 #include "os/os_util.h"
+#include "os/os_time.h"
+#include "os/ventuno_link_json.h"
 #include <string.h>
 #include <stdio.h>
 
@@ -91,7 +93,15 @@ void VentunoLink::overlayCb(void* ctx) {
   VentunoLink* s = (VentunoLink*)ctx;
   s->_ackRev = taskMirror.rev(); s->_ackTasks = (uint16_t)taskMirror.boardTaskCount(); s->_ackAlarms = (uint16_t)taskMirror.boardAlarmCount();
   s->_nRefused += s->_ops.reconcile(taskMirror, os_millis());
+  taskMirror.reconcileLocal(followCb, s);
   for (int i = 0; i < s->_ops.count(); i++) taskMirror.applyOpLine(s->_ops.at(i));
+}
+
+// A watch item the board has just taken over was ticked / switched off here meanwhile (runs with _opsMx held).
+void VentunoLink::followCb(const char* op, const char* boardId, void* ctx) {
+  char line[64 + VL_ID_MAX];
+  snprintf(line, sizeof line, "{\"op\":\"%s\",\"id\":\"%s\"}", op, boardId);
+  ((VentunoLink*)ctx)->_ops.enqueue(line);
 }
 
 void VentunoLink::commitSnapshot() {
@@ -114,7 +124,7 @@ void VentunoLink::handleFrame(const Rx& r) {
   }
   _heardBoard = true;
   if (r.kind == K_DATA) {
-    if (r.d[0] == VL_F_PING) { sendAck(_lastOk); return; }
+    if (r.d[0] == VL_F_PING) { sendAck(_lastOk); _addsDue = true; return; }
     VlResult res = _snap->feed(r.d, r.len, now);
     if (res == VlResult::Complete) { commitSnapshot(); setState(OsLinkState::Idle); }
     else if (res == VlResult::Rejected) {
@@ -128,6 +138,7 @@ void VentunoLink::handleFrame(const Rx& r) {
     if (res == VlResult::Complete) {
       char why[24] = "";
       if (!widgetStore.commit((const char*)_wid->data(), _wid->length(), why, sizeof why)) { os_logf("[link] widgets refused: %s", why); nakWidgets(); }
+      else { bool keep = _lastOk; sendAck(true); _lastOk = keep; }   // PING keeps reporting the SNAPSHOT result
     } else if (res == VlResult::Rejected) { os_logf("[link] widgets rejected: %s", vl_reject_name(_wid->lastReject())); nakWidgets(); }
   } else if (r.kind == K_VOICECTL) {
     bool ok; uint32_t id;
@@ -148,6 +159,7 @@ void VentunoLink::startSession() {
   // called for the link coming up and again once it is encrypted: both (re)arm the same work
   _session = true; _ready = false; _timing = false;          // what the board already did (write, INFO read) still counts
   _sentRefresh = false; _sentWant = false;
+  _addsDue = true;
   _ackRev = taskMirror.rev(); _ackTasks = (uint16_t)taskMirror.boardTaskCount(); _ackAlarms = (uint16_t)taskMirror.boardAlarmCount();
   _wantOnConnect = !taskMirror.everSynced();
   { OsLock l(_opsMx); _ops.markAllUnsent(); }
@@ -165,6 +177,58 @@ bool VentunoLink::sendOpLine(const char* line, size_t len, void* ctx) {
   return true;
 }
 void VentunoLink::sendTransient(const char* line) { sendOpLine(line, strlen(line), this); }
+
+// task.add / alarm.add. "next" repeats date + time, so it is left out when the line would pass VL_OPS_LINE_MAX.
+// A title full of quotes can still pass it (JSON escaping): add ops may use up to VL_OPS_ADD_MAX.
+bool VentunoLink::sendAdd(bool isTask, int i, bool bootstrap) {
+  if (!_t || !_t->connected()) return false;
+  OsTask t; OsAlarmRec a;
+  const int idx = i;                            // watch items come first in the merged view
+  if (isTask ? !taskMirror.taskAt(idx, &t) : !taskMirror.alarmAt(idx, &a)) return true;
+  char date[11] = "", next[20] = "";
+  if (!isTask && a.nextLocal) {
+    OsLocal l = os_local_from_seconds(a.nextLocal);
+    snprintf(date, sizeof date, "%04d-%02d-%02d", l.year, l.month, l.day);
+    snprintf(next, sizeof next, "%sT%02d:%02d", date, l.hour, l.minute);
+  }
+  JsonDocument doc(VlPsramAllocator::instance());
+  doc["op"] = isTask ? "task.add" : "alarm.add";
+  doc["id"] = isTask ? t.id : a.id;
+  if (isTask) { doc["title"] = t.title; doc["date"] = t.date; doc["time"] = t.time; }
+  else {
+    doc["label"] = a.label; doc["time"] = a.time; doc["date"] = date;
+    doc["kind"] = a.repeat == OsRepeat::Daily ? "daily" : "once"; doc["enabled"] = a.enabled;
+    if (next[0]) doc["next"] = next;
+  }
+  if (bootstrap) doc["bootstrap"] = true;
+  if (measureJson(doc) > VL_OPS_LINE_MAX) doc.remove("next");
+  uint8_t buf[VL_OPS_ADD_MAX + 2];
+  const size_t n = measureJson(doc);
+  if (n > VL_OPS_ADD_MAX) return true;          // cannot happen with 47-byte titles; never loop on it
+  serializeJson(doc, (char*)buf, sizeof buf); buf[n] = '\n';
+  if (!_t->notifyOps(buf, n + 1)) return false;
+  taskMirror.markSent(isTask ? t.id : a.id);
+  _confirmDue = true; _confirmAt = os_millis() + CONFIRM_DELAY_MS;   // ask for a snapshot that shows it
+  return true;
+}
+void VentunoLink::sendAllAdds() {
+  OsLock l(_opsMx);
+  for (int i = 0; i < taskMirror.localTaskCount(); i++) if (!sendAdd(true, i, true)) return;
+  for (int i = 0; i < taskMirror.localAlarmCount(); i++) if (!sendAdd(false, i, true)) return;
+  _addsDue = false;
+}
+bool VentunoLink::addTask(const char* title) {
+  char id[VL_ID_MAX];
+  if (!taskMirror.addTask(title, id)) return false;
+  if (_opsMx && _ready) { OsLock l(_opsMx); if (!sendAdd(true, taskMirror.localTaskCount() - 1, false)) _addsDue = true; }
+  return true;
+}
+bool VentunoLink::addReminder(const char* label, int minuteOfDay, bool daily) {
+  char id[VL_ID_MAX];
+  if (!taskMirror.addReminder(label, minuteOfDay, daily, id)) return false;
+  if (_opsMx && _ready) { OsLock l(_opsMx); if (!sendAdd(false, taskMirror.localAlarmCount() - 1, false)) _addsDue = true; }
+  return true;
+}
 
 void VentunoLink::flushOps() {
   if (!_ready || !_t || !_t->connected()) return;
@@ -232,8 +296,8 @@ void VentunoLink::glance(OsTasksGlance* g) const {
 
 int VentunoLink::infoJson(char* out, size_t cap) const {
   _infoRead = true;
-  return snprintf(out, cap, "{\"name\":\"" OS_CFG_BLE_NAME_STR "\",\"fw\":\"%s\",\"rev\":%lu,\"tasks\":%d,\"alarms\":%d,\"bytes\":%lu}",
-                  _fw, (unsigned long)taskMirror.rev(), taskMirror.boardTaskCount(), taskMirror.boardAlarmCount(), (unsigned long)taskMirror.snapshotBytes());
+  return snprintf(out, cap, "{\"name\":\"" OS_CFG_BLE_NAME_STR "\",\"fw\":\"%s\",\"rev\":%lu,\"tasks\":%d,\"alarms\":%d,\"bytes\":%lu,\"crc\":%lu}",
+                  _fw, (unsigned long)taskMirror.rev(), taskMirror.boardTaskCount(), taskMirror.boardAlarmCount(), (unsigned long)taskMirror.snapshotBytes(), (unsigned long)taskMirror.snapshotCrc());
 }
 
 void VentunoLink::service() {
@@ -254,6 +318,7 @@ void VentunoLink::service() {
     if ((uint32_t)(now - _lastFlushTry) > 200) {
       _lastFlushTry = now;
       flushOps();
+      if (_addsDue) sendAllAdds();
       // One refresh per session, not persisted: the board's widgets are only worth asking for while it is here.
       if (!_sentRefresh) sendTransient("{\"op\":\"widget.refresh\",\"id\":\"\"}");
       if (_wantOnConnect && !_sentWant) sendTransient("{\"op\":\"want\",\"id\":\"\"}");

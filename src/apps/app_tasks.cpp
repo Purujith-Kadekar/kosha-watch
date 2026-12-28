@@ -114,7 +114,7 @@ void show_text() {
   lv_label_set_text(ui->editText, b);
 }
 void save_item() {
-  const bool ok = ui->tab == 0 ? taskMirror.addTask(ui->text) : taskMirror.addReminder(ui->text, ui->minutes, ui->daily);
+  const bool ok = ui->tab == 0 ? ventunoLink.addTask(ui->text) : ventunoLink.addReminder(ui->text, ui->minutes, ui->daily);
   if (ok) { os_haptic(OsHaptic::Ok); editor_close(); }
   else ux_toast(ui->tab == 1 && !os_time_local_seconds() ? "Set the time first" : "Could not save: list full?", UX_TOAST_ERROR);
 }

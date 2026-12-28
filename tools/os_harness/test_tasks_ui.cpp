@@ -203,7 +203,7 @@ int main() {
     shot("tasks06_typed");
     EXPECT(touch("Save", 1, 60), "save");
     OsTask nt; EXPECT(taskMirror.taskCount() == t0 + 1 && taskMirror.taskAt(0, &nt) && !strcmp(nt.title, "Milk") && TaskMirror::isLocal(nt.id), "task added");
-    EXPECT(taskMirror.boardTaskCount() == bt && !sent("Milk") && !sent("w~"), "nothing about it goes to the board");
+    EXPECT(taskMirror.boardTaskCount() == bt && sent("\"op\":\"task.add\"") && sent("Milk"), "offered to the board at once");
     push_snapshot(SNAP); step(600);
     EXPECT(taskMirror.findTask(nt.id, nullptr), "survives a board snapshot");
     taskMirror.loadFromFlash(); EXPECT(taskMirror.findTask(nt.id, nullptr), "survives a reload from flash");
@@ -216,6 +216,7 @@ int main() {
     EXPECT(touch("Set", 1, 60), "set"); shot("tasks08_reminders");
     OsAlarmRec na; bool got = taskMirror.alarmAt(0, &na);
     EXPECT(taskMirror.alarmCount() == a0 + 1 && got && !strcmp(na.label, "Go") && na.repeat == OsRepeat::Daily && na.enabled && na.nextLocal > os_time_local_seconds(), "reminder added");
+    EXPECT(sent("\"op\":\"alarm.add\"") && sent("\"label\":\"Go\""), "reminder offered to the board");
     taskMirror.rollReminders(na.nextLocal + 61);
     OsAlarmRec r2; taskMirror.findAlarm(na.id, &r2); EXPECT(r2.nextLocal == na.nextLocal + 86400, "daily reminder moves to the next day");
     g_radio.ops.clear();

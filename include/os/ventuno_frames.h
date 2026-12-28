@@ -40,7 +40,7 @@ private:
 
 // builders — return frame length, 0 if `cap` too small
 size_t vl_build_ack(uint8_t* out, size_t cap, bool ok, uint32_t rev, uint16_t tasks, uint16_t alarms);
-size_t vl_build_voice_start(uint8_t* out, size_t cap, uint32_t id, uint32_t rate, uint16_t chunks, uint32_t crc);
+size_t vl_build_voice_start(uint8_t* out, size_t cap, uint32_t id, uint32_t rate, uint16_t chunks, uint32_t crc, uint8_t enc = VL_VOICE_ENC_PCM16);
 size_t vl_build_voice_chunk(uint8_t* out, size_t cap, uint32_t id, uint16_t seq, const uint8_t* pcm, size_t n);
 size_t vl_build_voice_end(uint8_t* out, size_t cap, uint32_t id, uint16_t chunks, uint32_t crc, uint32_t bytes);
 bool   vl_parse_vack(const uint8_t* f, size_t n, bool* ok, uint32_t* id);

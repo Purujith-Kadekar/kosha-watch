@@ -225,6 +225,45 @@ int main() {
     CHECK(R.acks.size() == n + 1 && R.acks.back()[1] == 0 && widgetStore.get().seq == seq0 + 2);  // NAK, last good kept
     CHECK(widgetStore.loadFromFlash() && widgetStore.get().rev == 67 && widgetStore.get().boardClockLocal == 0); }  // a stored clock must not set the RTC
 
+  SECTION("INFO crc, widget ACK");
+  { fresh_fs("ventuno_add"); g_os_utc = 1796783990; OpsQueue q; q.load(); CHECK(L.begin(&R, "7.4")); R.conn = true; L.onConnected(); pump(20);
+    const std::string s = snap(10, {task("t1", "board task")}, {}); send(frames_of(s));
+    char info[200]; L.infoJson(info, sizeof info);
+    CHECK(strstr(info, ("\"crc\":" + std::to_string(os_crc32((const uint8_t*)s.data(), s.size())) + "}").c_str()));
+    const Bytes last = R.acks.back(); size_t n = R.acks.size(); send(frames_of("{\"rev\":3}", true), true);
+    CHECK(R.acks.size() == n + 1 && R.acks.back() == last);                                   // ok=1, snapshot numbers
+  }
+
+  SECTION("watch-made items: sent at once, resent on each link and PING, dropped once the board has them");
+  { R.ops.clear(); CHECK(L.addTask("Pay bill"));
+    CHECK(R.count("\"op\":\"task.add\",\"id\":\"w~") == 1 && R.count("\"title\":\"Pay bill\"") == 1 && R.count("bootstrap") == 0);
+    R.ops.clear(); CHECK(L.addReminder("Demo", 9 * 60, false));
+    CHECK(R.count("\"op\":\"alarm.add\"") == 1 && R.count("\"label\":\"Demo\",\"time\":\"09:00\"") == 1 && R.count("\"kind\":\"once\"") == 1 && R.count("\"next\":") == 1);
+    R.conn = false; L.onDisconnected(); pump(1); R.ops.clear(); CHECK(L.addTask("offline one") && R.ops.empty());
+    R.conn = true; L.onConnected(); pump(20);
+    CHECK(R.count("task.add") == 2 && R.count("alarm.add") == 1 && R.count("\"bootstrap\":true") == 3);
+    R.ops.clear(); pump(20); CHECK(R.count(".add") == 0);                                     // once per link
+    uint8_t ping = VL_F_PING; L.rxData(&ping, 1); pump(4); CHECK(R.count("task.add") == 2 && R.count("alarm.add") == 1);
+    // the longest title the keyboard can make still fits one notification
+    R.ops.clear(); CHECK(L.addReminder(std::string(47, '"').c_str(), 600, true));
+    CHECK(R.count("alarm.add") == 1 && R.ops.size() <= VL_OPS_ADD_MAX + 1 && R.ops.back() == '\n');
+    // local reminder dates, to build the board's answer
+    OsAlarmRec a; CHECK(taskMirror.alarmAt(0, &a)); OsLocal lt = os_local_from_seconds(a.nextLocal); char nx[24];
+    snprintf(nx, sizeof nx, "%04d-%02d-%02dT%02d:%02d", lt.year, lt.month, lt.day, lt.hour, lt.minute);
+    // ticked on the watch before the board answered
+    OsTask t; CHECK(taskMirror.taskAt(0, &t) && !strcmp(t.title, "Pay bill") && L.setTaskDone(t.id, true));
+    R.ops.clear();
+    send(frames_of(snap(11, {"{\"id\":\"L1\",\"title\":\"Pay bill\",\"done\":false}"},
+      {"{\"id\":\"L2\",\"label\":\"Demo\",\"time\":\"09:00\",\"kind\":\"once\",\"enabled\":true,\"next\":\"" + std::string(nx) + "\"}"}))); pump(4);
+    CHECK(taskMirror.localTaskCount() == 1 && taskMirror.localAlarmCount() == 1);              // the two matches are gone
+    CHECK(taskMirror.findTask("L1", &t) && t.done && R.count("{\"op\":\"task.done\",\"id\":\"L1\"}") == 1);
+    CHECK(taskMirror.loadFromFlash() && taskMirror.localTaskCount() == 1 && taskMirror.localAlarmCount() == 1);
+    // never dropped before it was offered to the board
+    R.conn = false; L.onDisconnected(); pump(1); CHECK(L.addTask("Pay bill") && taskMirror.localTaskCount() == 2);
+    CHECK(taskMirror.commit("{\"rev\":12,\"tasks\":[{\"id\":\"L1\",\"title\":\"Pay bill\"}],\"alarms\":[]}", strlen("{\"rev\":12,\"tasks\":[{\"id\":\"L1\",\"title\":\"Pay bill\"}],\"alarms\":[]}"), nullptr, 0) == OsCommit::Ok);
+    taskMirror.reconcileLocal(nullptr, nullptr); CHECK(taskMirror.localTaskCount() == 2);
+  }
+
   os_events_pump();
   printf("\n%d passed, %d failed\n", g_pass, g_fail);
   return g_fail ? 1 : 0;

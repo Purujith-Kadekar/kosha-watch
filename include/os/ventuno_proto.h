@@ -42,6 +42,7 @@
 // board -> watch
 #define VL_OP_VACK        0x82   // [op][ok u8][id u32]                                   = 6 B  (VOICE_CTL)
 
+#define VL_OPS_ADD_MAX    240    // task.add / alarm.add only (still one notify at MTU 247)
 #define VL_OPS_LINE_MAX   200    // a JSON op line longer than this is refused (it must fit one notify)
 
 // Data limits of the watch side. 32 tasks + 32 alarms with long titles is ~14 KB of JSON; the buffer is PSRAM.

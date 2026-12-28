@@ -492,9 +492,9 @@ void VoiceNotes::pumpUpload() {
     }
     // fallthrough
     case Up::Start: {
-      size_t n = vl_build_voice_start(f, sizeof f, _upId, OS_VOICE_RATE, (uint16_t)((_total + OS_VOICE_CHUNK_BYTES - 1) / OS_VOICE_CHUNK_BYTES), _crc);
       OsVoiceNote* v = find(_upId);
-      if (n > 9 && v && v->name[0]) f[9] = VL_VOICE_ENC_MP3;          // enc byte of VSTART
+      size_t n = vl_build_voice_start(f, sizeof f, _upId, OS_VOICE_RATE, (uint16_t)((_total + OS_VOICE_CHUNK_BYTES - 1) / OS_VOICE_CHUNK_BYTES), _crc,
+                                     v && v->name[0] ? VL_VOICE_ENC_MP3 : VL_VOICE_ENC_PCM16);
       if (!_link->sendVoiceFrame(f, n)) return;
       _seq = 0; _sent = 0; _up = Up::Chunks; _progressMs = now;
     }

@@ -2,6 +2,7 @@
 #include "ux_backend.h"
 #include "ux_port.h"
 #include "ux_splash.h"
+#include "os/os_config.h"
 #include "ux_screens.h"
 #include "ux_theme.h"
 #include "ux_widgets.h"
@@ -549,7 +550,7 @@ void uxRuntimeBegin(VaultManager& vault, RtcManager& rtc, PmuManager& pmu, BleKe
                     AudioManager& audio, SessionContext& session, DuressManager& duress,
                     ImuManager& imu, ButtonManager& btn, SerialProtocol& serialProto) {
   gVault = &vault; gRtc = &rtc; gPmu = &pmu; gBle = &ble; gAudio = &audio;
-  gBle->requirePairConfirm(true);                          // the pairing screen has a Pair button
+  gBle->requirePairConfirm(OS_CFG_LINK_REQUIRE_MITM);      // the pairing screen has a Pair button
   gSession = &session; gDuress = &duress; gImu = &imu; gBtn = &btn; gSerial = &serialProto;
   gJobsMtx = xSemaphoreCreateMutex();
 

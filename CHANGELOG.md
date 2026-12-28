@@ -2,6 +2,9 @@
 
 ## v7.4 (27 Dec 2026)
 
+- Ventuno link: watch-made tasks and reminders are sent to the board (`task.add` / `alarm.add`); INFO has `crc`; widget
+  pushes are ACKed; `OS_CFG_LINK_REQUIRE_MITM` (default 1); snapshot limit constant aligned; VSTART `enc` passed properly.
+- Security: a Bluetooth pairing without numeric comparison is now refused (it could skip the Pair tap).
 - The project is now called Kosha. Boot animation (`src/ux_splash.cpp`) replaces the white screen at power-on.
 - Music: a close button in the control panel stops playback and powers the speaker path down.
 - Voice unlock: screen objects and idle buffers moved to PSRAM; wake word mic gain back to 24 dB.

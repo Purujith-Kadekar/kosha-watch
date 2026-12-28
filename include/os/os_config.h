@@ -46,6 +46,9 @@
 #ifndef OS_CFG_LINK_REQUIRE_ENC
 #define OS_CFG_LINK_REQUIRE_ENC   1        // 1 = every Ventuno characteristic needs an encrypted (LE-SC bonded) link
 #endif
+#ifndef OS_CFG_LINK_REQUIRE_MITM
+#define OS_CFG_LINK_REQUIRE_MITM  1        // 1 = pairing needs numeric comparison and the Pair tap. 0 = "Just Works": any
+#endif                                     //     device in range can pair silently, as keyboard host too. Applies to ALL BLE.
 #ifndef OS_CFG_LINK_ONLY_WHEN_UNLOCKED
 #define OS_CFG_LINK_ONLY_WHEN_UNLOCKED 0   // 1 = no data link while the device is locked (privacy-max, no live widgets)
 #endif
@@ -53,7 +56,7 @@
 // ---- data limits (protocol hard limits, see docs/VENTUNO_LINK.md) ----
 #define OS_MAX_TASKS              32
 #define OS_MAX_ALARMS             32
-#define OS_SNAPSHOT_MAX_BYTES     8192
+#define OS_SNAPSHOT_MAX_BYTES     16384     // same as VL_SNAPSHOT_MAX
 #define OS_WIDGETS_MAX_BYTES      2048
 #define OS_TITLE_MAX              48
 

@@ -1,4 +1,5 @@
 #include "ble_keyboard_manager.h"
+#include "os/os_config.h"
 #include <esp_random.h>
 #include <esp_heap_caps.h>
 #include <string.h>
@@ -209,8 +210,8 @@ bool BleKeyboardManager::begin(const char* deviceName) {
   // both sides, and the user just confirms they match. See
   // onConfirmPassKey() below — onPassKeyDisplay() is kept only as a
   // fallback for older devices that don't support Numeric Comparison.
-  NimBLEDevice::setSecurityAuth(true, true, true);
-  NimBLEDevice::setSecurityIOCap(BLE_HS_IO_DISPLAY_YESNO);
+  NimBLEDevice::setSecurityAuth(true, OS_CFG_LINK_REQUIRE_MITM, true);          // bond, MITM, Secure Connections
+  NimBLEDevice::setSecurityIOCap(OS_CFG_LINK_REQUIRE_MITM ? BLE_HS_IO_DISPLAY_YESNO : BLE_HS_IO_NO_INPUT_OUTPUT);
 
   _hid = new NimBLEHIDDevice(_server);
   _input = _hid->getInputReport(KEYBOARD_REPORT_ID);
@@ -382,7 +383,14 @@ void BleKeyboardManager::confirmPairing() {
 
 void BleKeyboardManager::onAuthenticationComplete(NimBLEConnInfo& info) {
   const uint16_t h = info.getConnHandle();
-  const bool enc = info.isEncrypted();
+  bool enc = info.isEncrypted();
+  // MITM set on our side does not stop a peer with no screen or buttons from falling back to "Just Works", which
+  // never asks for the Pair tap. Refuse such a link and forget its key.
+  if (OS_CFG_LINK_REQUIRE_MITM && enc && !info.isAuthenticated()) {
+    Serial.println("[BLE] unauthenticated pairing refused");
+    NimBLEDevice::deleteBond(info.getIdAddress());
+    enc = false;                               // handled as a failed pairing below
+  }
   peersChange([&](BlePeers& p) { p.setEncrypted(h, enc); });
   _finishPairing(h, enc);                     // a bonded reconnect shows no prompt, so reports nothing
   if (!enc) NimBLEDevice::getServer()->disconnect(h);

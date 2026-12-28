@@ -54,6 +54,9 @@ public:
   bool deleteTask(const char* id);
   bool setAlarmEnabled(const char* id, bool on);
   bool deleteAlarm(const char* id);
+  // Create on the watch and offer it to the board at once (or on the next link).
+  bool addTask(const char* title);
+  bool addReminder(const char* label, int minuteOfDay, bool daily);
   void glance(OsTasksGlance* out) const;
   int  pendingChanges() const;                                   // unconfirmed watch edits
   uint32_t refusedChanges() const { return _nRefused; }          // given up on: the board never reflected them
@@ -84,6 +87,9 @@ private:
   void flushOps();
   void sendTransient(const char* line);
   bool userAction(const char* op, const char* id);
+  bool sendAdd(bool isTask, int i, bool bootstrap);              // i-th watch-made item; false = try again later
+  void sendAllAdds();
+  static void followCb(const char* op, const char* boardId, void* ctx);
   static bool sendOpLine(const char* line, size_t len, void* ctx);
   static void overlayCb(void* ctx);
 
@@ -102,6 +108,7 @@ private:
   volatile bool _vack = false; bool _vackOk = false; uint32_t _vackId = 0;
   // session
   bool _session = false, _ready = false, _timing = false, _sentRefresh = false, _sentWant = false, _wantOnConnect = false, _confirmDue = false;
+  volatile bool _addsDue = false;             // watch-made items still to be offered in this session / after a PING
   volatile bool _heardBoard = false;          // the board wrote something or read INFO: it is listening
   mutable volatile bool _infoRead = false;
   bool _lastOk = true;
