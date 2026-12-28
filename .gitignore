@@ -9,3 +9,4 @@ tools/facepack/facepack
 .pio/
 __pycache__/
 *.pyc
+Private/
