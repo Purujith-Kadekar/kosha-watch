@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## v7.5
+
+Battery and Bluetooth changes. Not yet tested on a watch.
+
+- Charge current stays at 300 mA, for a 603030 cell. Do not charge the old stock cell with this build.
+- Low battery: one warning at 10 %; clean power-off after 30 s at or below 3.40 V.
+- Always-on display is off by default (a saved "on" setting is kept).
+- Bluetooth switched off for 15 s now stops the BLE stack.
+- The display power enable rail (ALDO2) is off while the panel sleeps. If the screen stays black after sleep, set `PMU_GATE_DISPLAY_RAIL` to 0.
+- BLE slave latency 3 -> 6; the dark loop runs half as fast when wrist-raise wake is off.
+- Serial output gives up quickly if the PC stops reading; no printing from BLE callbacks.
+- The Bluetooth tile no longer stays on "Starting".
+
 ## v7.4 (27 Dec 2026)
 
 - Ventuno link: watch-made tasks and reminders are sent to the board (`task.add` / `alarm.add`); INFO has `crc`; widget
@@ -14,12 +27,12 @@
 - docs/VENTUNO_LINK.md describes the link for the board.
 
 ## v7.3
-* See V7.3_NOTES.md: watch face widgets, MP3 voice notes, music player, Dashboard/AP fixes, vibrate-only alerts, always-on brightness slider, battery changes.
+* Watch face widgets, MP3 voice notes, music player, Dashboard/AP fixes, vibrate-only alerts, always-on brightness slider, battery changes.
 * Not yet tested on hardware.
 
 ## v7.2
 * Unlock order is PIN first, then an optional "Hi ESP" step (off until set up in Settings > Voice unlock), with a recovery code.
-* ESP-SR wake word (wn9_hiesp) in the model partition. Words only: the speaker is not checked yet (tools/speaker_eval holds the research).
+* ESP-SR wake word (wn9_hiesp) in the model partition. Words only: the speaker is not checked yet.
 * Raise to wake reads the motion sensor axes correctly.
 * Not yet tested on hardware: microphone, wake word, voice screens.
 
@@ -35,7 +48,7 @@
 * NEW Ventuno companion link on the existing NimBLE server (encrypted-only), task mirror, widget store with TTL, ops queue,
   voice-note recorder/uploader.
 * NEW apps: Vault (your v6.7 UI hosted unchanged), Tasks+Alarms, Voice notes, Clock (stopwatch/timer), 2048, Setup.
-* CHANGED (see patches/watchos_core_changes.patch): ux_nav (+floor, pop hook, Home helper), ux_app (vault lock vs device lock),
+* CHANGED : ux_nav (+floor, pop hook, Home helper), ux_app (vault lock vs device lock),
   ux_settings (vault reset locks the vault), ux_runtime (boot/tick hooks), ble_keyboard_manager (service hooks), main.cpp (BLE name),
   src/CMakeLists.txt (recursive globs), platformio.ini (+env:watchos), partitions_os.csv.
 * NEW faces (Figma "WatchOS Faces 410x502"): face-pack v2 (circle/card/pill/chip/row/rings/ticks/numerals/hands), live complication data with lock-screen privacy,

@@ -87,7 +87,7 @@ UiController ui(disp, vault, rtc, mpu, btn, ble, audio, serialProto, duress, pmu
 //  Each component's begin() is wrapped in a static function so the
 //  orchestrator can call it via a function pointer.
 // ═══════════════════════════════════════════════════════════════════════════════
-static bool initSerial()      { Serial.setRxBufferSize(8192); Serial.begin(115200); delay(200); return true; }
+static bool initSerial()      { Serial.setRxBufferSize(8192); Serial.begin(115200); Serial.setTxTimeoutMs(2); delay(200); return true; }
 #if UX_NEW_UI
 static bool initDisplay()     { return uxRuntimeInitDisplay(); }   // panel + touch + LVGL core
 #else
@@ -157,6 +157,8 @@ void setup() {
   // v10.3 FIX: Increase USB CDC RX buffer from default 256 bytes to 8KB.
   Serial.setRxBufferSize(8192);
   Serial.begin(115200);
+  // A PC that opened the port and stopped reading must not stall the UI or Bluetooth (default: up to 2 s per print).
+  Serial.setTxTimeoutMs(2);
   delay(200);
 
   // HIL stress hooks: install the old T<epoch> handler into the new

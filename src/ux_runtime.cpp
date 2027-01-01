@@ -319,7 +319,7 @@ public:
   }
 
   bool bleEnabled() override { return gBleWanted; }
-  bool bleBusy() override { return gBlePending || osRadio.restorePending() || gBle->resumeBusy(); }
+  bool bleBusy() override { return gBlePending || osRadio.starting() || gBle->resumeBusy(); }
   const char* lastPowerOff() override { return gOffReport; }
   bool setBleEnabled(bool on) override {
     if (on == gBleWanted && !gBlePending) return true;
@@ -454,7 +454,7 @@ static bool anyWakeSourceHeld() {
          gBtn->okActive() || gBtn->touchActive() || ux_port_screen()->touchDown();
 }
 
-void powerOffNow() {
+void powerOffNow(const char* caption = "Locking your vault...") {
   Serial.println("[UX] power off requested");
 #if defined(OS_ENABLED) && OS_ENABLED
   voiceNotes.stopRecording();                              // close the .pcm and switch the mics off
@@ -463,7 +463,7 @@ void powerOffNow() {
   haptics.stop();                                          // a ringing alert must not outlive the power-off
   haptics.play(UxHaptic::Lock);
   gAudio->play(Tone::LOCK);
-  ux_port_lock(); ux_show_power_off("Locking your vault..."); keepOverlay(); ux_port_unlock();
+  ux_port_lock(); ux_show_power_off(caption); keepOverlay(); ux_port_unlock();
   delay(600);                                              // the LVGL task draws it; let the user read it
 
   // Secrets are wiped in every case.
@@ -522,6 +522,26 @@ void powerOffNow() {
   esp_deep_sleep_start();
 }
 
+// Below about 3.4 V the panel starts to glitch while the PMU (3.1 V) still keeps the watch running.
+static void lowBatteryGuard(uint32_t now) {
+  static uint32_t next = 5000;
+  static uint8_t low = 0;
+  static bool warned = false;
+  if ((int32_t)(now - next) < 0 || !gPmu->isOK()) return;
+  next = now + 10000;
+  if (gPmu->vbusPresent()) { low = 0; warned = false; return; }
+  const uint16_t mv = gPmu->getBatteryMv();
+  if (!mv) return;                                         // no battery / no trustworthy reading
+  low = mv <= LOW_BATT_OFF_MV ? low + 1 : 0;               // 30 s in a row: a short load dip does not count
+  if (low >= 3) { low = 0; gPower.noteActivity(); powerOffNow("Battery low. Charge me."); return; }
+  if (!warned && gPmu->getBatteryPercent() <= LOW_BATT_WARN_PCT) {
+    warned = true;
+    gPower.keepAwake();
+    ux_port_lock(); ux_toast("Battery low", UX_TOAST_ERROR); ux_port_unlock();
+    haptics.play(UxHaptic::Error);
+  }
+}
+
 void drainTypeJobs() {
   if (!gJobsMtx) return;
   std::vector<Step> local;
@@ -556,7 +576,7 @@ void uxRuntimeBegin(VaultManager& vault, RtcManager& rtc, PmuManager& pmu, BleKe
 
   haptics.begin();
   haptics.setEnabled(settingsMgr.getBool("ux_haptics", true));
-  gAodPref = settingsMgr.getBool("ux_aod", true);
+  gAodPref = settingsMgr.getBool("ux_aod", false);
   gTime12h = settingsMgr.getBool("ux_time12h", false);
   gTzOffsetMin = (int)settingsMgr.getInt("ux_tzmin", UX_TZ_OFFSET_MIN);
   if (gTzOffsetMin < -14 * 60 || gTzOffsetMin > 14 * 60) gTzOffsetMin = UX_TZ_OFFSET_MIN;
@@ -680,6 +700,7 @@ static bool processModeSwitch() {
     if (prevMode == UxMode::DASHBOARD) {
       gSerial->teardownSecureSession();
       gSerial->end();
+      Serial.setTxTimeoutMs(2);
       osRadio.release(OsRadioUser::Dashboard);         // give Bluetooth back (honours the user's on/off wish)
       // (F6, as in the original: do NOT clear gSession here — the user may
       // re-enter Dashboard Mode; the session PIN is cleared on lock only.)
@@ -720,8 +741,9 @@ static bool processModeSwitch() {
       // with the Bluetooth stack up this build idles below that, which is the
       // "device low on memory" error. Release the BLE stack for the session.
       bool ok = osRadio.acquire(OsRadioUser::Dashboard);
+      if (ok) Serial.setTxTimeoutMs(100);              // the dashboard protocol must not lose bytes
       if (ok) ok = gSerial->begin(*gVault, gSession);  // starts secure USB-CDC + generates the code
-      if (!ok) { osRadio.release(OsRadioUser::Dashboard); return modeStartFailed("Dashboard failed to start"); }
+      if (!ok) { Serial.setTxTimeoutMs(2); osRadio.release(OsRadioUser::Dashboard); return modeStartFailed("Dashboard failed to start"); }
       gMode = UxMode::DASHBOARD;
       gModeState = ModeSwitch::IDLE;
       logModeHeap("Dashboard up");
@@ -776,6 +798,16 @@ void uxRuntimeTick() {
   // 1. DEFERRED MODE SWITCH — first, before anything can return early (original ordering).
   if (processModeSwitch()) return;
   if (gKeyWipePending && gMode == UxMode::BLE) wipeVaultKey();   // deferred from a lock during AP/Dashboard
+  // ── deferred Bluetooth on/off (see gBlePending) ───────────────────────────
+  if (gBlePending && gModeState == ModeSwitch::IDLE && gMode != UxMode::AP) {
+    gBlePending = false;
+    bool want = gBleWanted;
+    // Off = stop advertising and drop links at once; OsRadio stops the stack if it stays off.
+    // On = advertise again, restarting the stack with resume() if it is down.
+    if (!osRadio.setBluetooth(want)) gBleWanted = osRadio.wanted();   // AP / Dashboard holds the radio
+  }
+  if (osRadio.takeFailure()) { ux_port_lock(); ux_toast("Could not start Bluetooth", UX_TOAST_ERROR); ux_port_unlock(); }
+
   // 2. Keep servicing the active connection mode regardless of screen state: Dashboard frames
   //    and the AP's DNS / idle timers must not stop because the panel went dark.
   if (gMode == UxMode::DASHBOARD) gSerial->tick();
@@ -797,6 +829,7 @@ void uxRuntimeTick() {
   }
 
   if (now - lastBtn >= BTN_POLL_MS) { lastBtn = now; gBtn->poll(); }
+  lowBatteryGuard(now);
 
   // ── interaction tracking ──────────────────────────────────────────────────
   // lv_display_get_inactive_time() was the auto-lock clock before, but it also
@@ -967,18 +1000,6 @@ void uxRuntimeTick() {
     settingsMgr.setInt("ux_bright", gBrightness);
   }
 
-  // ── deferred Bluetooth on/off (see gBlePending) ───────────────────────────
-  if (gBlePending && gModeState == ModeSwitch::IDLE && gMode != UxMode::AP) {
-    gBlePending = false;
-    bool want = gBleWanted;
-    // v6.3: the user toggle never tears the NimBLE stack down (that was the crash:
-    // repeated deinit()/init() exhausted internal RAM). Off = stop advertising and
-    // drop links; On = advertise again. Only if the stack is not running at all
-    // (it was released for AP/Dashboard) do we have to start it with resume().
-    if (!osRadio.setBluetooth(want)) gBleWanted = osRadio.wanted();   // AP / Dashboard holds the radio
-  }
-  if (osRadio.takeFailure()) { ux_port_lock(); ux_toast("Could not start Bluetooth", UX_TOAST_ERROR); ux_port_unlock(); }
-
   drainTypeJobs();
 }
 
@@ -988,7 +1009,11 @@ SerialProtocol* uxRuntimeSerial() { return gSerial; }
 uint32_t uxRuntimeLoopDelayMs() {
   // While the panel is dark we can afford a slower loop; the LVGL task keeps
   // its own 60 Hz rhythm when the screen is lit.
-  return gPower.screenOff() ? LOOP_DELAY_OFF_MS : LOOP_DELAY_ACTIVE_MS;
+  if (!gPower.screenOff()) return LOOP_DELAY_ACTIVE_MS;
+#if defined(OS_ENABLED) && OS_ENABLED
+  if (!os_flip_wake_enabled()) return 2 * LOOP_DELAY_OFF_MS;   // no motion sampling: half as many wake-ups
+#endif
+  return LOOP_DELAY_OFF_MS;
 }
 
 #if defined(UX_TEST_HOOKS) && UX_TEST_HOOKS

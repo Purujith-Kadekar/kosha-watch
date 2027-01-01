@@ -314,12 +314,12 @@ void BleKeyboardManager::InputCallbacks::onSubscribe(NimBLECharacteristic*, NimB
 void BleKeyboardManager::onConnect(NimBLEServer* server, NimBLEConnInfo& info) {
   const uint16_t h = info.getConnHandle();
   peersChange([&](BlePeers& p) { p.add(h); p.setEncrypted(h, info.isEncrypted()); });
-  Serial.printf("[BLE] connected handle %u (%u link(s))\n", h, (unsigned)(server ? server->getConnectedCount() : 0));
-  // Relaxed connection parameters: 30-50 ms interval with slave latency 3 and a
+  _linkChanged = true;                        // logged from update(): a print here can stall the BLE host task
+  // Relaxed connection parameters: 30-50 ms interval with slave latency 6 and a
   // 4 s supervision timeout. The radio wakes for a fraction of the events a
   // default (often 7.5-15 ms, latency 0) connection uses, yet key presses are
   // still delivered within ~200 ms.
-  if (server) server->updateConnParams(h, 24, 40, 3, 400);
+  if (server) server->updateConnParams(h, 24, 40, 6, 400);
   _advWantFast = false;                       // findable for the second central, at the cheap rate
   _advDirty = true;                           // the controller stopped advertising when this link formed
 }
@@ -327,7 +327,8 @@ void BleKeyboardManager::onConnect(NimBLEServer* server, NimBLEConnInfo& info) {
 void BleKeyboardManager::onDisconnect(NimBLEServer*, NimBLEConnInfo& info, int reason) {
   const uint16_t h = info.getConnHandle();
   peersChange([&](BlePeers& p) { p.remove(h); });
-  Serial.printf("[BLE] disconnected handle %u, reason %d\n", h, reason);
+  _lastDiscReason = reason;
+  _linkChanged = true;
   if (_pairingActive) _finishPairing(h, false);
   _advWantFast = true;                        // quick reconnect window, then back to slow advertising
   _advDirty = true;
@@ -591,6 +592,11 @@ void BleKeyboardManager::update() {
   osRadio.tick(millis());                  // restores the stack after AP / Dashboard
   _serviceAdvertising();
   if (!_stackUp) return;
+  if (_linkChanged) {
+    _linkChanged = false;
+    Serial.printf("[BLE] link change (last disconnect reason %d)\n", _lastDiscReason);
+    logLinks();
+  }
   _processPasskeyRequest();
 
   if (!_syncPending) return;

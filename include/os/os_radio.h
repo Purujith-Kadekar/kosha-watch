@@ -25,10 +25,15 @@ public:
   bool held() const { return _holders != 0; }
   bool wanted() const { return _on; }
   bool restorePending() const { return _restore; }
+  // For the UI: a start-up is under way. False again after two failed attempts, although retries go on.
+  bool starting() const { return _restore && _tries < 2; }
   bool takeFailure() { bool f = _failed; _failed = false; return f; }   // one report per restore that failed
 
 private:
   static const uint32_t SETTLE_MS = 1000, RETRY_MAX_MS = 30000;
+  static const uint32_t OFF_STOP_MS = 15000;   // off this long = stop the stack (not on every quick toggle)
+  bool     _offArmed = false;
+  uint32_t _offAt = 0;
   void schedule();
   OsRadioBle* _b = nullptr;
   uint8_t  _holders = 0, _tries = 0;

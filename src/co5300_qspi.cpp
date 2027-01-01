@@ -1,5 +1,6 @@
 #include "co5300_qspi.h"
 #include "board_config.h"
+#include "board_i2c.h"
 #include <soc/gpio_reg.h>
 #include <string.h>
 #include <esp_heap_caps.h>
@@ -83,8 +84,25 @@ void Co5300Qspi::cmd16x2(uint8_t c, uint16_t a, uint16_t b) {
   csHigh();
 }
 
+// ALDO2 (AXP2101 reg 0x90 bit1). The PMU keeps this across an ESP32 reset, so begin() always switches it on.
+static void displayRail(bool on) {
+#if PMU_GATE_DISPLAY_RAIL
+  boardI2cBegin();
+  uint8_t v = 0;
+  for (int i = 0; i < 3; i++) {
+    if (i2cReadReg(AXP2101_I2C_ADDR, 0x90, v) &&
+        i2cWriteReg(AXP2101_I2C_ADDR, 0x90, on ? (uint8_t)(v | 0x02) : (uint8_t)(v & ~0x02))) break;
+    delay(5);
+  }
+  if (on) delay(20);
+#else
+  (void)on;
+#endif
+}
+
 bool Co5300Qspi::begin() {
   if (_ok) return true;
+  displayRail(true);
 
   _mtx = xSemaphoreCreateMutex();
   if (!_mtx) return false;
@@ -293,6 +311,7 @@ void Co5300Qspi::setBrightness(uint8_t b) {
 
 void Co5300Qspi::displayOn() {
   if (!_ok) return;
+  displayRail(true);                        // power first, then wake the panel
   xSemaphoreTake(_mtx, portMAX_DELAY);
   drainAsyncLocked();
   cmd(CO5300_DISPON);  delay(120);
@@ -305,6 +324,7 @@ void Co5300Qspi::displayOff() {
   xSemaphoreTake(_mtx, portMAX_DELAY);
   drainAsyncLocked();
   cmd(CO5300_DISPOFF); delay(20);
-  cmd(CO5300_SLPIN);   delay(50);
+  cmd(CO5300_SLPIN);   delay(120);          // the datasheet settle time, before its supply changes
   xSemaphoreGive(_mtx);
+  displayRail(false);
 }

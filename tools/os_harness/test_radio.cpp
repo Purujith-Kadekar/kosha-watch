@@ -85,6 +85,16 @@ int main() {
   { OsRadio r; FakeBle b; r.bind(&b); b.up = false; b.busy = true;   // end() gave up on a stuck start-up
     b.endSticks = true; CHECK(!r.acquire(OsRadioUser::Ap)); CHECK(b.ends == 1); }
 
+  { OsRadio r; FakeBle b; r.bind(&b);                   // off and left off stops the stack; on brings it back
+    r.setBluetooth(false); run(r, 0, 14000); CHECK(b.up && b.ends == 0);
+    run(r, 14050, 16000); CHECK(!b.up && b.ends == 1);
+    run(r, 16050, 60000); CHECK(b.ends == 1 && b.resumes == 0);
+    r.setBluetooth(true); CHECK(r.starting()); run(r, 60050, 60200); CHECK(b.up && b.resumes == 1 && !r.starting()); }
+  { OsRadio r; FakeBle b; r.bind(&b);                   // a quick off/on never tears it down
+    r.setBluetooth(false); run(r, 0, 5000); r.setBluetooth(true); run(r, 5050, 40000); CHECK(b.ends == 0 && b.up); }
+  { OsRadio r; FakeBle b; r.bind(&b); b.up = false; b.failResumes = 100;   // the UI stops saying "Starting"
+    r.setBluetooth(true); run(r, 0, 10000); CHECK(!r.starting() && r.restorePending()); }
+
   CHECK(blePasteCheck(true, 2, 2) == BlePaste::Locked);             // locked wins, whoever asks
   CHECK(blePasteCheck(true, BLE_NO_CONN, 2) == BlePaste::Locked);
   CHECK(blePasteCheck(false, BLE_NO_CONN, 2) == BlePaste::NoKeyboard);

@@ -90,7 +90,7 @@ void PowerManager::begin(IScreenCtl* disp, PmuManager* pmu) {
 void PowerManager::syncAodPref() {
   int8_t pref = 0;
 #if UX_NEW_UI
-  pref = settingsMgr.getBool("ux_aod", true) ? 1 : 0;
+  pref = settingsMgr.getBool("ux_aod", false) ? 1 : 0;
 #endif
   // Battery saver: no always-on display at 20 % or less, unless on external power.
   if (pref && !_extPower && _pmu && _pmu->isOK() && _pmu->batteryPresent() && _pmu->getBatteryPercent() <= 20) pref = 0;

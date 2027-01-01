@@ -136,6 +136,8 @@ private:
   // busy and was a large part of the BLE battery drain.
   bool     _advFast = false;
   volatile uint32_t _resumeStartMs = 0;
+  volatile bool _linkChanged = false;             // set by NimBLE callbacks, printed by update()
+  volatile int  _lastDiscReason = 0;
   volatile TaskHandle_t _resumeTask = nullptr;   // worker running begin() after resume()
   static void _resumeEntry(void* self);
   volatile bool _stackUp = false;       // true only between a successful begin() and the start of end()

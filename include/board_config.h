@@ -121,10 +121,14 @@
 // ---- Battery / charger (AXP2101) ---------------------------------------------
 // Applied at every boot (the PMU forgets them when it loses power).
 #define PMU_CHARGE_TARGET_CODE 3     // 3 = 4.20 V (Li-ion/LiPo)
-#define PMU_CHARGE_CURRENT_CODE 9    // 9 = 300 mA  (~0.5C for a 600 mAh pack)
+#define PMU_CHARGE_CURRENT_CODE 9    // 9 = 300 mA, for a ~500 mAh cell; use 4 (100 mA) with the old ~300 mAh stock cell
 #define PMU_TERM_CURRENT_CODE   1    // 1 = 25 mA termination
 #define PMU_VOFF_MV             3100 // PMU cuts power here (default 2.6 V over-discharges the cell)
 #define PMU_CHARGE_V_OFFSET_MV  60   // terminal-voltage rise while charging (estimator)
+#define LOW_BATT_OFF_MV         3400 // on battery: 3 readings in a row at or below this = clean power-off
+#define LOW_BATT_WARN_PCT       10   // one warning per discharge
+// Switch off ALDO2 (pull-up of the panel's DSI_PWR_EN) while the panel sleeps. 0 = leave it on.
+#define PMU_GATE_DISPLAY_RAIL   1
 
 // ---- Time zone -----------------------------------------------------------------
 // The RTC holds UTC. That is what the 2FA (TOTP) codes need, and they are correct.

@@ -125,7 +125,7 @@ static void inputLimit() {
         PmuManager p;
         CHECK(p.begin());
         CHECK(g_reg[0x16] == c[1]);
-        CHECK((g_reg[0x62] & 0x1F) == 9);              // charge current unchanged: 300 mA
+        CHECK((g_reg[0x62] & 0x1F) == 9);              // charge current 300 mA
     }
 }
 
